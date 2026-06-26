@@ -18,17 +18,30 @@ st.sidebar.write("Actualización de métricas semanales.")
 # Widget para subir el archivo CSV
 archivo_subido = st.sidebar.file_uploader("Sube el archivo de la nueva semana (CSV)", type=["csv"])
 
-# Selector de navegación entre páginas
-pagina = st.sidebar.radio("Navegación", ["Página 1: Visual y Descriptivo", "Página 2: Análisis Poblacional"])
-
-# Función para cargar los datos
+# Función avanzada para cargar los datos (con datos de muestra por defecto)
 @st.cache_data
-def cargar_datos(archivo):
-    if archivo is not None:
-        return pd.read_csv(archivo)
-    return None
+def cargar_datos(archivo_usuario):
+    if archivo_usuario is not None:
+        return pd.read_csv(archivo_usuario)
+    
+    # Si el usuario no subió nada, intentamos cargar el archivo local por defecto
+    try:
+        return pd.read_csv("datos_monopatines.csv")
+    except FileNotFoundError:
+        return None
 
 df = cargar_datos(archivo_subido)
+
+# Mensaje dinámico en el sidebar según el origen de los datos
+if archivo_subido is not None:
+    st.sidebar.success("✅ Visualizando: Archivo personalizado.")
+elif df is not None:
+    st.sidebar.info("💡 Visualizando: Datos predeterminados de muestra.")
+else:
+    st.sidebar.error("❌ No se encontraron datos. Por favor, sube un archivo CSV.")
+
+# Selector de navegación entre páginas
+pagina = st.sidebar.radio("Navegación", ["Página 1: Visual y Descriptivo", "Página 2: Análisis Poblacional"])
 
 # ==========================================
 # PÁGINA 1: MÓDULO VISUAL Y DESCRIPTIVO
@@ -38,8 +51,6 @@ if pagina == "Página 1: Visual y Descriptivo":
     st.write("Vista gerencial de los datos recolectados en la muestra actual.")
     
     if df is not None:
-        st.success("Datos cargados correctamente.")
-        
         # --- A) Módulo Cualitativo ---
         st.header("1. Análisis Cualitativo: Sucursal vs. Satisfacción")
         tabla_obs = pd.crosstab(df['Sucursal'], df['Nivel_Satisfaccion'], margins=True, margins_name="Total")
@@ -50,7 +61,6 @@ if pagina == "Página 1: Visual y Descriptivo":
             st.subheader("Frecuencias Observadas")
             st.dataframe(tabla_obs)
             
-            # Deslizador con KEY única para evitar conflictos
             alfa_p1 = st.slider("Nivel de Significancia (Alfa)", 0.01, 0.10, 0.05, 0.01, key="alfa_p1")
             
             tabla_sin_totales = pd.crosstab(df['Sucursal'], df['Nivel_Satisfaccion'])
@@ -59,7 +69,6 @@ if pagina == "Página 1: Visual y Descriptivo":
             st.metric("Estadístico Chi-Cuadrado de la muestra", round(chi2, 3))
             st.metric("P-Valor", f"{p_valor:.4f}")
             
-            # Cuadro dinámico que cumple la rúbrica (sin conclusiones poblacionales)
             if p_valor < alfa_p1:
                 st.info(f"💡 **Dinámico:** El p-valor ({p_valor:.4f}) es **menor** que el Alfa seleccionado ({alfa_p1}).")
             else:
@@ -102,7 +111,7 @@ if pagina == "Página 1: Visual y Descriptivo":
                     f"El {round(r2 * 100, 1)}% de la variación en las ventas se explica por la publicidad.")
 
     else:
-        st.warning("⚠️ Por favor, sube el archivo CSV de la semana desde el panel lateral.")
+        st.warning("⚠️ Error crítico: No se encontró ninguna base de datos para cargar.")
 
 # ==========================================
 # PÁGINA 2: MÓDULO INFERENCIAL Y TÉCNICO
@@ -125,7 +134,6 @@ elif pagina == "Página 2: Análisis Poblacional":
             df_esperadas = pd.DataFrame(esperadas, index=tabla_sin_totales.index, columns=tabla_sin_totales.columns)
             st.dataframe(df_esperadas.round(2))
             
-            # Deslizador con KEY única
             alfa_inf = st.slider("Nivel de Significancia ($\alpha$)", 0.01, 0.10, 0.05, 0.01, key="alfa_p2")
             
         with col2:
@@ -176,7 +184,6 @@ elif pagina == "Página 2: Análisis Poblacional":
                 
         with col4:
             st.subheader("Intervalos de Confianza")
-            # Deslizador con KEY única
             nivel_conf = st.slider("Nivel de Confianza (%)", 90, 99, 95, 1, key="conf_p2")
             alpha_ic = 1 - (nivel_conf / 100)
             
@@ -221,4 +228,4 @@ elif pagina == "Página 2: Análisis Poblacional":
             st.plotly_chart(fig_qq, use_container_width=True)
 
     else:
-        st.warning("⚠️ Por favor, sube el archivo CSV de la semana desde el panel lateral.")
+        st.warning("⚠️ Error crítico: No se encontró ninguna base de datos para cargar.")
